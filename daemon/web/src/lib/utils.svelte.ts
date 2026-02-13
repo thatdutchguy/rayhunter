@@ -1,6 +1,18 @@
 import { add_error } from './action_errors.svelte';
 import { Manifest } from './manifest.svelte';
 import type { SystemStats } from './systemStats';
+import {
+    is_daemon_api_mocking_enabled,
+    emit_deamon_api_mocking_warning,
+    mock_daemon_fetch,
+} from './mock/daemon';
+
+let daemon_fetch: typeof fetch = fetch;
+
+if (is_daemon_api_mocking_enabled()) {
+    emit_deamon_api_mocking_warning();
+    daemon_fetch = mock_daemon_fetch();
+}
 
 export interface AnalyzerConfig {
     imsi_requested: boolean;
@@ -35,7 +47,7 @@ export async function req(method: string, url: string, json_body?: unknown): Pro
         options.body = JSON.stringify(json_body);
         options.headers = { 'Content-Type': 'application/json' };
     }
-    const response = await fetch(url, options);
+    const response = await daemon_fetch(url, options);
     const responseBody = await response.text();
     if (response.status >= 200 && response.status < 300) {
         return responseBody;
@@ -79,7 +91,7 @@ export async function get_config(): Promise<Config> {
 }
 
 export async function set_config(config: Config): Promise<void> {
-    const response = await fetch('/api/config', {
+    const response = await daemon_fetch('/api/config', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -94,7 +106,7 @@ export async function set_config(config: Config): Promise<void> {
 }
 
 export async function test_notification(): Promise<void> {
-    const response = await fetch('/api/test-notification', {
+    const response = await daemon_fetch('/api/test-notification', {
         method: 'POST',
     });
 
